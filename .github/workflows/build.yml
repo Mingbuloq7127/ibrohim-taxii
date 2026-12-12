@@ -2,9 +2,6 @@ name: Build IBROHIM TAXI APK
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
 
 jobs:
   build:
@@ -15,7 +12,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set Java 17
+      - name: Set Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -29,33 +26,29 @@ jobs:
             zlib1g-dev libncurses5-dev libncursesw5-dev \
             cmake libffi-dev libssl-dev
 
-      - name: Install Android SDK
-        run: |
-          export ANDROID_HOME="$HOME/.buildozer/android/platform/android-sdk"
-          mkdir -p "$ANDROID_HOME/cmdline-tools"
-          cd /tmp
-          wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-          mkdir sdk-tools
-          unzip -q commandlinetools-linux-11076708_latest.zip -d sdk-tools
-          mkdir -p "$ANDROID_HOME/cmdline-tools/latest"
-          mv sdk-tools/cmdline-tools/* "$ANDROID_HOME/cmdline-tools/latest/"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-          mkdir -p "$ANDROID_HOME/tools/bin"
-          ln -sf "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$ANDROID_HOME/tools/bin/sdkmanager"
-
       - name: Install Buildozer
         run: |
           python3 -m pip install --user --upgrade buildozer "Cython==0.29.33"
           echo "$HOME/.local/bin" >> $GITHUB_PATH
 
-      - name: Build APK
+      - name: Build APK and save log
         run: |
-          export ANDROID_HOME="$HOME/.buildozer/android/platform/android-sdk"
-          export ANDROID_SDK_ROOT="$ANDROID_HOME"
-          buildozer android debug
+          set +e
+          buildozer -v android debug 2>&1 | tee build.log
+          RESULT=${PIPESTATUS[0]}
+          echo "BUILD_RESULT=$RESULT"
+          exit $RESULT
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: IBROHIM-TAXI-BUILD-LOG
+          path: build.log
+          if-no-files-found: ignore
 
       - name: Upload APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: IBROHIM-TAXI-APK
