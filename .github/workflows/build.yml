@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 90
 
     steps:
-      - name: Download project
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Set Java 17
@@ -21,16 +21,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install required packages
+      - name: Install packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
-            git zip unzip wget \
-            python3-pip python3-venv \
-            autoconf libtool pkg-config \
-            zlib1g-dev libncurses5-dev \
-            libncursesw5-dev cmake \
-            libffi-dev libssl-dev
+          sudo apt-get install -y git zip unzip wget \
+            python3-pip autoconf libtool pkg-config \
+            zlib1g-dev libncurses5-dev libncursesw5-dev \
+            cmake libffi-dev libssl-dev
 
       - name: Install Android SDK
         run: |
@@ -44,6 +41,8 @@ jobs:
           mv sdk-tools/cmdline-tools/* "$ANDROID_HOME/cmdline-tools/latest/"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          mkdir -p "$ANDROID_HOME/tools/bin"
+          ln -sf "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$ANDROID_HOME/tools/bin/sdkmanager"
 
       - name: Install Buildozer
         run: |
@@ -51,9 +50,9 @@ jobs:
           echo "$HOME/.local/bin" >> $GITHUB_PATH
 
       - name: Build APK
-        env:
-          ANDROID_HOME: ${{ github.workspace }}/.android-sdk
         run: |
+          export ANDROID_HOME="$HOME/.buildozer/android/platform/android-sdk"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
           buildozer android debug
 
       - name: Upload APK
